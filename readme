@@ -1,0 +1,341 @@
+This is a template project for open GL.
+
+Instructions are from Claude
+
+https://claude.ai/chat/f8bd9968-0d46-49cf-8fa9-f922eca1e864
+
+
+# OpenGL Setup with Visual Studio Code and MinGW on Windows
+
+## Step 1: Install Required Software
+
+### Install MinGW-w64
+1. Download and install **MSYS2** from https://www.msys2.org/
+2. Follow the installation instructions on their website
+3. After installation, open the MSYS2 terminal and update the package database:
+   ```bash
+   pacman -Syu
+   ```
+4. Install MinGW-w64 toolchain:
+   ```bash
+   pacman -S mingw-w64-x86_64-gcc
+   pacman -S mingw-w64-x86_64-gdb
+   pacman -S mingw-w64-x86_64-make
+   ```
+
+### Install Visual Studio Code
+1. Download VS Code from https://code.visualstudio.com/
+2. Install the following extensions:
+   - **C/C++** (by Microsoft)
+   - **C/C++ Extension Pack** (optional but recommended)
+   - **Code Runner** (optional, for quick testing)
+
+### Add MinGW to PATH
+1. Add `C:\msys64\mingw64\bin` to your Windows PATH environment variable
+2. Test by opening Command Prompt and typing: `gcc --version`
+
+## Step 2: Install OpenGL Libraries
+
+### Using MSYS2 (Recommended)
+Open MSYS2 MinGW 64-bit terminal and install:
+```bash
+# Install GLFW
+pacman -S mingw-w64-x86_64-glfw
+
+# Install GLM (math library)
+pacman -S mingw-w64-x86_64-glm
+
+# Install pkg-config (helps with compilation)
+pacman -S mingw-w64-x86_64-pkg-config
+```
+
+### Generate GLAD
+1. Go to https://glad.dav1d.de/
+2. Set:
+   - Language: C/C++
+   - Specification: OpenGL
+   - API gl: Version 3.3+
+   - Profile: Core
+   - Check "Generate a loader"
+3. Click Generate and download the zip file
+4. Extract the contents to a folder (e.g., `C:\OpenGL\glad`)
+
+## Step 3: Create Project Structure
+
+Create a new folder for your OpenGL project:
+```
+MyOpenGLProject/
+├── src/
+│   └── main.cpp
+├── include/
+│   └── glad/
+│       ├── glad.h
+│       └── KHR/
+├── lib/
+├── .vscode/
+│   ├── tasks.json
+│   ├── launch.json
+│   └── c_cpp_properties.json
+├── glad.c
+└── Makefile
+```
+
+## Step 4: Configure VS Code
+
+### Create .vscode/c_cpp_properties.json
+```json
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "${workspaceFolder}/include",
+                "C:/msys64/mingw64/include"
+            ],
+            "defines": [
+                "_DEBUG",
+                "UNICODE",
+                "_UNICODE"
+            ],
+            "compilerPath": "C:/msys64/mingw64/bin/gcc.exe",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "windows-gcc-x64"
+        }
+    ],
+    "version": 4
+}
+```
+
+### Create .vscode/tasks.json
+```json
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build OpenGL",
+            "type": "shell",
+            "command": "g++",
+            "args": [
+                "-g",
+                "${workspaceFolder}/src/main.cpp",
+                "${workspaceFolder}/glad.c",
+                "-I${workspaceFolder}/include",
+                "-lglfw3",
+                "-lopengl32",
+                "-lgdi32",
+                "-luser32",
+                "-lkernel32",
+                "-o",
+                "${workspaceFolder}/main.exe"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            },
+            "problemMatcher": ["$gcc"]
+        }
+    ]
+}
+```
+
+### Create .vscode/launch.json
+```json
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug OpenGL",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "miDebuggerPath": "C:/msys64/mingw64/bin/gdb.exe",
+            "preLaunchTask": "Build OpenGL",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ]
+        }
+    ]
+}
+```
+
+## Step 5: Create Makefile (Alternative Build Method)
+
+```makefile
+# Compiler
+CC = g++
+CFLAGS = -Wall -Wextra -std=c++17 -g
+
+# Directories
+SRCDIR = src
+INCDIR = include
+OBJDIR = obj
+
+# Files
+SOURCES = $(wildcard $(SRCDIR)/*.cpp) glad.c
+OBJECTS = $(SOURCES:.cpp=.o)
+TARGET = main.exe
+
+# Libraries
+LIBS = -lglfw3 -lopengl32 -lgdi32 -luser32 -lkernel32
+
+# Include paths
+INCLUDES = -I$(INCDIR)
+
+# Default target
+all: $(TARGET)
+
+$(TARGET): $(OBJECTS)
+	$(CC) $(OBJECTS) -o $@ $(LIBS)
+
+%.o: %.cpp
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+glad.o: glad.c
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+clean:
+	rm -f $(OBJECTS) $(TARGET)
+
+.PHONY: all clean
+```
+
+## Step 6: Setup Project Files
+
+### Copy GLAD files:
+1. Copy `glad.c` to your project root
+2. Copy the `include/glad/` and `include/KHR/` folders to your `include/` directory
+
+### Create src/main.cpp:
+```cpp
+#include <glad/glad.h>
+#include <GLFW/glfw3.h>
+#include <iostream>
+
+void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+void processInput(GLFWwindow *window);
+
+const unsigned int SCR_WIDTH = 800;
+const unsigned int SCR_HEIGHT = 600;
+
+int main()
+{
+    // Initialize and configure GLFW
+    glfwInit();
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+
+    // Create window
+    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "OpenGL with VS Code", NULL, NULL);
+    if (window == NULL)
+    {
+        std::cout << "Failed to create GLFW window" << std::endl;
+        glfwTerminate();
+        return -1;
+    }
+    glfwMakeContextCurrent(window);
+    glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+
+    // Load OpenGL function pointers
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    {
+        std::cout << "Failed to initialize GLAD" << std::endl;
+        return -1;
+    }
+
+    // Print OpenGL version
+    std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
+
+    // Render loop
+    while (!glfwWindowShouldClose(window))
+    {
+        // Input
+        processInput(window);
+
+        // Render
+        glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        // Swap front and back buffers
+        glfwSwapBuffers(window);
+        glfwPollEvents();
+    }
+
+    // Clean up
+    glfwTerminate();
+    return 0;
+}
+
+void processInput(GLFWwindow *window)
+{
+    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+        glfwSetWindowShouldClose(window, true);
+}
+
+void framebuffer_size_callback(GLFWwindow* window, int width, int height)
+{
+    glViewport(0, 0, width, height);
+}
+```
+
+## Step 7: Build and Run
+
+### Method 1: Using VS Code Tasks
+1. Open VS Code in your project folder
+2. Press `Ctrl+Shift+P` and type "Tasks: Run Task"
+3. Select "Build OpenGL"
+4. Run with `F5` or press `Ctrl+F5`
+
+### Method 2: Using Makefile
+Open terminal in your project directory:
+```bash
+make
+./main.exe
+```
+
+### Method 3: Manual Compilation
+```bash
+g++ -g src/main.cpp glad.c -Iinclude -lglfw3 -lopengl32 -lgdi32 -luser32 -lkernel32 -o main.exe
+```
+
+## Troubleshooting
+
+### Common Issues:
+1. **"GLFW not found"**: Make sure MSYS2 packages are installed and PATH is set correctly
+2. **"glad.h not found"**: Verify GLAD files are in the correct include directory
+3. **Linking errors**: Ensure all required libraries are linked (-lglfw3 -lopengl32 -lgdi32 etc.)
+
+### Testing the Setup:
+If everything works correctly, you should see a dark teal window that closes when you press Escape.
+
+### Advanced: Using pkg-config
+You can also use pkg-config for easier library management:
+```bash
+g++ src/main.cpp glad.c -Iinclude `pkg-config --cflags --libs glfw3` -lopengl32 -o main.exe
+```
+
+## Next Steps
+
+Once your setup is working:
+1. Try drawing your first triangle
+2. Learn about shaders
+3. Follow tutorials on LearnOpenGL.com
+4. Experiment with textures and lighting
